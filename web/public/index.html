@@ -1,0 +1,221 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hyperpump</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Inter:wght@400;600&family=IBM+Plex+Mono:wght@500;700&display=swap">
+<style>
+/* layout: round tape on top, chart stage beside a trade ticket, stacked on phones. Single dark look. */
+:root{color-scheme:dark;--bg:#04231e;--panel:#0a322b;--line:#17493f;--text:#eafff9;--mute:#8db8ad;--mint:#97fce4;--red:#ff6b78;--gold:#ffd166;
+--disp:Unbounded,system-ui,sans-serif;--body:Inter,system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 var(--body)}
+.wrap{max-width:1100px;margin:auto;padding:16px;display:grid;gap:14px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font:800 20px var(--disp);margin:0}h1 span{color:var(--mint)}
+.tag{font:500 11px var(--mono);color:var(--gold);border:1px solid var(--gold);padding:2px 8px;border-radius:99px;margin-left:8px;vertical-align:middle}
+.bal{font:700 18px var(--mono);color:var(--mint)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+button:disabled{cursor:default;opacity:.45}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+.tape{display:flex;gap:6px;overflow-x:auto;min-height:30px;align-items:center}
+.tape b{font:500 12px var(--mono);padding:3px 9px;border-radius:6px;background:var(--panel);color:var(--red);white-space:nowrap}
+.tape b.mid{color:var(--mint)}.tape b.hi{color:var(--gold)}.tape small{color:var(--mute)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px}
+.stage{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:14px;height:440px;overflow:hidden}
+canvas{width:100%;height:100%;display:block}
+.read{position:absolute;top:18px;left:20px;pointer-events:none}
+.mult{font:800 clamp(40px,8vw,76px)/1.1 var(--disp);color:var(--mint);font-variant-numeric:tabular-nums}
+.crashed .mult{color:var(--red)}.status{color:var(--mute)}
+.ticket{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:12px;align-content:start}
+label{display:grid;gap:5px;color:var(--mute);font-size:12px}
+input{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:700 16px var(--mono);width:100%}
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.quick button{font:500 12px var(--mono);padding:7px 0}
+#go{background:var(--mint);color:var(--bg);border:0;font:800 16px var(--disp);padding:18px;min-height:64px}
+#go.cash{background:var(--gold)}#go.cancel{background:var(--red)}
+#msg{min-height:42px;color:var(--mute);margin:0}
+.low{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+section,details{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;min-width:0}
+h2{font:600 13px var(--disp);margin:0 0 8px}summary{font:600 13px var(--disp);cursor:pointer}
+.scroll{overflow:auto;max-height:230px}table{width:100%;border-collapse:collapse;font:500 12px var(--mono)}
+td,th{text-align:right;padding:5px 4px;border-top:1px solid var(--line)}td:first-child,th:first-child{text-align:left}th{color:var(--mute)}
+.win{color:var(--mint)}.loss{color:var(--red)}
+code{font:500 11px var(--mono);word-break:break-all;color:var(--mint)}
+footer{color:var(--mute);font-size:12px}
+@media(max-width:780px){main,.low{grid-template-columns:minmax(0,1fr)}.stage{height:320px}}
+.demo{display:flex;justify-content:space-between;color:var(--mute);align-items:center}
+.real{font:500 13px var(--mono);color:var(--mute)}.real b{color:var(--mint)}
+#connect{background:var(--mint);color:var(--bg);border:0;font-weight:600;box-shadow:0 0 0 0 var(--mint);animation:ping 2.4s infinite}
+@keyframes ping{70%,100%{box-shadow:0 0 0 10px transparent}}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--mint);border-radius:16px;width:min(360px,calc(100vw - 32px));padding:18px}
+dialog[open]{animation:pop .35s cubic-bezier(.2,1.5,.4,1)}dialog::backdrop{background:#000a;backdrop-filter:blur(4px)}
+#wallets{display:grid;gap:8px}#wallets>*{display:flex;gap:10px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;color:var(--text);text-decoration:none;transition:transform .15s,border-color .15s}
+#wallets>*:hover{transform:translateX(4px);border-color:var(--mint)}#wallets img{width:24px;height:24px;border-radius:6px}#wallets small{margin-left:auto;color:var(--mint)}
+.ticker{overflow:hidden;background:var(--mint);color:var(--bg);font:600 12px var(--disp);border-radius:8px;transform:rotate(-.6deg)}
+.ticker div{display:flex;width:max-content;padding:7px 0;animation:slide 28s linear infinite}.ticker span{white-space:pre}@keyframes slide{to{transform:translateX(-50%)}}
+.hype{position:absolute;right:14px;top:72%;font:800 clamp(16px,3.5vw,30px) var(--disp);color:var(--gold);transform:rotate(-6deg);text-shadow:3px 3px 0 var(--bg);pointer-events:none}
+.pop{animation:pop .5s cubic-bezier(.2,1.8,.4,1)}@keyframes pop{from{scale:.3;opacity:0}}
+.stage{transition:box-shadow .4s,border-color .4s}.stage[data-heat="1"]{box-shadow:0 0 22px #97fce455;border-color:var(--mint)}
+.stage[data-heat="2"]{box-shadow:0 0 34px #97fce488;border-color:var(--mint)}.stage[data-heat="3"]{box-shadow:0 0 46px #ffd166aa;border-color:var(--gold)}
+.stage.crashed{animation:shake .5s;border-color:var(--red)}@keyframes shake{20%,60%{translate:-9px 3px}40%,80%{translate:8px -3px}}
+#go{transition:transform .1s}#go:active{transform:scale(.95)}#go.cash{animation:beat .7s ease-in-out infinite}@keyframes beat{50%{box-shadow:0 0 24px var(--gold)}}
+.fly{position:fixed;font-size:24px;pointer-events:none;z-index:20}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<div class="wrap">
+<header><h1>Hyper<span>pump</span><span class="tag">DEMO SOL</span></h1>
+<div> <span id="realbox" class="real" hidden>Wallet <b id="real"></b></span> <button id="connect">Connect wallet</button></div></header>
+<div class="ticker" aria-hidden="true"><div><span>SEND IT 🚀 CASH OUT BEFORE THE RUG 💀 DEMO SOL ONLY 💎 </span><span>SEND IT 🚀 CASH OUT BEFORE THE RUG 💀 DEMO SOL ONLY 💎 </span><span>SEND IT 🚀 CASH OUT BEFORE THE RUG 💀 DEMO SOL ONLY 💎 </span><span>SEND IT 🚀 CASH OUT BEFORE THE RUG 💀 DEMO SOL ONLY 💎 </span></div></div>
+<div class="tape" id="tape" aria-label="Recent rounds"><small>Finished rounds appear here</small></div>
+<main>
+<div class="stage" id="stage"><canvas id="cv" aria-hidden="true"></canvas>
+<div class="hype" id="hype" aria-hidden="true"></div><div class="read"><div class="mult" id="mult">1.00x</div><div class="status" id="status" aria-live="polite"></div></div></div>
+<div class="ticket">
+<div class="demo">Demo balance <span class="bal" id="bal"></span></div>
+<label for="stake">Stake (demo SOL)<input id="stake" type="number" min="0.01" max="100" step="0.01" value="0.10" inputmode="decimal"></label>
+<div class="quick"><button data-s="0.1">0.1</button><button data-s="0.5">0.5</button><button data-s="half">½</button><button data-s="double">2×</button></div>
+<label for="auto">Auto cash out at (x), optional<input id="auto" type="number" min="1.01" step="0.1" placeholder="2.00" inputmode="decimal"></label>
+<button id="go"></button><p id="msg">Place a stake, then cash out before the pump rugs.</p>
+<button id="refill" hidden>Refill demo SOL</button>
+</div>
+</main>
+<div class="low">
+<section><h2>Your bets</h2><div class="scroll"><table><thead><tr><th>Round</th><th>Stake</th><th>Cashed</th><th>Profit</th></tr></thead><tbody id="log"><tr><td colspan="4">No bets yet.</td></tr></tbody></table></div></section>
+<details><summary>Fairness check</summary>
+<p>Each round's result is fixed by a random seed before betting opens. The hash is shown first and the seed after. SHA-256 of the seed must equal the hash. House edge is 3%.</p>
+<p>This round's hash<br><code id="hash"></code></p><p>Last revealed seed<br><code id="seed">none yet</code></p><p id="verify"></p></details>
+</div>
+<dialog id="picker" aria-labelledby="ptitle"><h2 id="ptitle">Connect a Solana wallet</h2><div id="wallets"></div><p id="wmsg" aria-live="polite"></p><button id="close">Close</button></dialog>
+<footer>Practice game. Bets use demo SOL with no value. A connected wallet is only read; nothing is spent. A crash game always favours the house over time. 18+.</footer>
+</div>
+<script>
+const $=id=>document.getElementById(id), L=1e9, RATE=0.12, EDGE=0.03, WAIT=6000;
+const fmt=l=>(l/L).toFixed(3)+' SOL';
+let bal=10*L; try{const v=+localStorage.getItem('hp-bal');if(localStorage.getItem('hp-bal')!==null&&v>=0)bal=v}catch(e){}
+let phase='loading',bet=null,queued=null,round=0,crash=1,seed='',hash='',t0=0,m=1;
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+const sha=async s=>hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)));
+async function crashFrom(s){const h=await sha(s+':crash');const r=parseInt(h.slice(0,13),16)/2**52;
+ return Math.min(1000,Math.max(1,Math.floor((1-EDGE)/(1-r)*100)/100))}
+function save(){try{localStorage.setItem('hp-bal',bal+(phase!=='live'&&bet?bet.stake:0))}catch(e){}}
+function say(t){$('msg').textContent=t}
+function ui(){
+ $('bal').textContent=fmt(bal);const b=$('go');b.className='';b.disabled=false;
+ if(phase==='loading'){b.textContent='Loading';b.disabled=true}
+ else if(phase==='live'&&bet&&!bet.done){b.className='cash';b.textContent='Cash out '+fmt(Math.floor(bet.stake*m))}
+ else if(queued){b.className='cancel';b.textContent='Cancel next bet'}
+ else if(phase==='wait'&&bet){b.className='cancel';b.textContent='Cancel bet'}
+ else b.textContent=phase==='wait'?'Place bet':'Bet next round';
+ const lock=!!(queued||(bet&&!bet.done&&phase!=='crashed'));
+ document.querySelectorAll('.ticket input,.quick button').forEach(e=>e.disabled=lock);
+ $('refill').disabled=lock;$('refill').hidden=bal>=0.01*L}
+function readBet(){const s=Math.round(parseFloat($('stake').value)*L),a=$('auto').value.trim(),au=a?parseFloat(a):0;
+ if(!(s>=0.01*L&&s<=100*L)){say('Enter a stake from 0.01 to 100 SOL.');return null}
+ if(s>bal){say('Not enough demo SOL. Lower the stake or reset the balance.');return null}
+ if(a&&!(au>=1.01)){say('Auto cash out must be 1.01x or higher.');return null}
+ return{stake:s,auto:au}}
+function place(b){bal-=b.stake;bet={...b,done:false};save();say('Bet in: '+fmt(b.stake)+(b.auto?', auto at '+b.auto+'x':''))}
+function row(x,prof){const tb=$('log');if(tb.rows[0]?.cells.length===1)tb.innerHTML='';
+ const r=tb.insertRow(0);[ '#'+round,(bet.stake/L).toFixed(3),x?x.toFixed(2)+'x':'rugged',(prof>=0?'+':'')+(prof/L).toFixed(3)].forEach(v=>r.insertCell().textContent=v);
+ r.cells[3].className=prof>=0?'win':'loss';if(tb.rows.length>30)tb.deleteRow(-1)}
+function cash(x){const pay=Math.floor(bet.stake*Math.round(x*100)/100);bal+=pay;bet.done=true;save();row(x,pay-bet.stake);burst(['💸','🚀','💎','🔥'],26);say('Cashed out at '+x.toFixed(2)+'x for '+fmt(pay));ui()}
+function step(now){
+ if(phase!=='live')return;
+ m=Math.floor(Math.exp(RATE*(now-t0)/1000)*100)/100;
+ if(bet&&!bet.done&&bet.auto&&bet.auto<=Math.min(m,crash))cash(bet.auto);
+ if(m>=crash){end();return}}
+function press(){
+ const was=phase;step(performance.now());if(was==="live"&&phase!=="live")return;
+ if(phase==='live'&&bet&&!bet.done){cash(m);return}
+ if(queued){queued=null;say('Next bet cancelled.')}
+ else if(phase==='wait'&&bet){bal+=bet.stake;bet=null;save();say('Bet cancelled and refunded.')}
+ else if(phase==='wait'||phase==='live'||phase==='crashed'){const b=readBet();if(!b)return;
+  if(phase==='wait')place(b);else{queued=b;say('Bet queued for the next round.')}}
+ ui()}
+async function newRound(){
+ phase='loading';bet=null;
+ seed=hex(crypto.getRandomValues(new Uint8Array(32)));hash=await sha(seed);crash=await crashFrom(seed);
+ round++;m=1;phase='wait';t0=performance.now()+WAIT;$('hash').textContent=hash;$('stage').classList.remove('crashed');
+ if(queued){const q=queued;queued=null;if(q.stake<=bal)place(q);else say('Queued bet skipped: not enough demo SOL.')}ui()}
+async function end(){
+ phase='crashed';m=crash;$('stage').classList.add('crashed');hype();burst(['💀','📉'],10);
+ if(bet&&!bet.done){bet.done=true;row(0,-bet.stake);say('Rugged. You lost '+fmt(bet.stake)+'.')}
+ save();ui();$('mult').textContent=crash.toFixed(2)+'x';$('status').textContent='Rugged';
+ const tp=$('tape');if(tp.querySelector('small'))tp.innerHTML='';const c=document.createElement('b');c.textContent=crash.toFixed(2)+'x';
+ c.className=crash>=10?'hi':crash>=2?'mid':'';tp.prepend(c);if(tp.children.length>20)tp.lastChild.remove();
+ const s=seed,h=hash;$('seed').textContent=s;$('verify').textContent=(await sha(s))===h?'Round '+round+' verified: seed matches hash, result '+(await crashFrom(s)).toFixed(2)+'x.':'Verification failed.';
+ setTimeout(newRound,3000)}
+const cv=$('cv'),g=cv.getContext('2d'),css=n=>getComputedStyle(document.documentElement).getPropertyValue(n);
+const C={line:css('--line'),mint:css('--mint'),red:css('--red'),mute:css('--mute')};
+function draw(){
+ const d=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+ if(cv.width!==Math.round(W*d)){cv.width=Math.round(W*d)}if(cv.height!==Math.round(H*d)){cv.height=Math.round(H*d)}
+ g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,W,H);
+ const live=phase==='live'||phase==='crashed',el=live?Math.log(m)/RATE:0,top=Math.max(2,m*1.15),floor=H-30,ceil=120;
+ const y=v=>floor-(v-1)/(top-1)*(floor-ceil);
+ g.font='500 11px IBM Plex Mono,monospace';g.textBaseline='bottom';
+ for(let i=0;i<=3;i++){const v=1+(top-1)*i/3;g.fillStyle=C.line;g.fillRect(0,y(v),W,1);g.fillStyle=C.mute;g.textAlign='right';g.fillText(v.toFixed(1)+'x',W-8,y(v)-3)}
+ if(!live)return;
+ const n=W<500?18:32,span=Math.max(el,8),dt=span/n,cw=(W-60)/n;
+ for(let i=0;i*dt<el;i++){const a=Math.exp(RATE*i*dt),b=Math.exp(RATE*Math.min(el,(i+1)*dt)),x=10+i*cw;
+  const w=Math.abs(Math.sin(i*12.9+round))*8;g.fillStyle=C.mint;
+  g.fillRect(x+cw/2-1,y(b)-w,2,y(a)-y(b)+w*1.6);g.fillRect(x+1,y(b),Math.max(2,cw-3),Math.max(3,y(a)-y(b)))}
+ if(phase==='crashed'){const x=10+Math.min(n,Math.ceil(el/dt))*cw;g.fillStyle=C.red;g.fillRect(x+1,y(m),Math.max(3,cw-3),floor-y(m))}}
+function frame(){
+ const now=performance.now();
+ if(phase==='wait'){const left=t0-now;
+  if(left<=0){phase='live';save();ui()}
+  else{$('mult').textContent=(left/1000).toFixed(1)+'s';$('status').textContent='Betting open. Next pump starting.'}}
+ if(phase==='live'){step(now);if(phase==='live'){$('mult').textContent=m.toFixed(2)+'x';$('status').textContent='Pumping';if(bet&&!bet.done)$('go').textContent='Cash out '+fmt(Math.floor(bet.stake*m))}}
+ hype();draw()}
+function loop(){frame();requestAnimationFrame(loop)}
+$('go').onclick=press;
+$('refill').onclick=()=>{bal=10*L;bet=null;save();ui();say('Balance reset to 10 demo SOL.')};
+document.querySelector('.quick').onclick=e=>{const s=e.target.dataset.s;if(!s)return;const i=$('stake'),c=parseFloat(i.value)||0;
+ i.value=Math.min(100,Math.max(0.01,s==='half'?c/2:s==='double'?c*2:+s)).toFixed(2)};
+// ---- wallets: Wallet Standard discovery, so any compatible Solana wallet appears ----
+const RPCS=['https://solana-rpc.publicnode.com','https://api.mainnet-beta.solana.com'];
+const found=new Map();let active=null,timer=0;
+function register(...ws){ws.forEach(w=>{if(w.features?.['standard:connect']&&w.chains?.some(c=>c.startsWith('solana:'))){found.set(w.name,w);if($('picker').open)list()}});return()=>{}}
+addEventListener('wallet-standard:register-wallet',e=>e.detail({register}));
+dispatchEvent(new CustomEvent('wallet-standard:app-ready',{detail:{register}}));
+const POPULAR={Phantom:'https://phantom.com/download',Solflare:'https://solflare.com/download',Backpack:'https://backpack.app/download'};
+function list(){const box=$('wallets');box.textContent='';
+ found.forEach(w=>{const b=document.createElement('button'),i=new Image();i.src=w.icon;i.alt='';b.append(i,w.name,Object.assign(document.createElement('small'),{textContent:'Detected'}));b.onclick=()=>connect(w);box.append(b)});
+ Object.entries(POPULAR).forEach(([n,u])=>{if([...found.keys()].some(k=>k.startsWith(n)))return;const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';a.append(n,Object.assign(document.createElement('small'),{textContent:'Install'}));box.append(a)});
+ $('wmsg').textContent=found.size?'':'No wallet detected in this browser.'}
+const api=async(path,body)=>{const r=await fetch(path,body&&{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error(r.status);return r.json()};
+async function lamports(a){
+ try{return(await api('/api/balance?address='+a)).lamports}catch(e){}
+ for(const u of RPCS){try{const j=await api(u,{jsonrpc:'2.0',id:1,method:'getBalance',params:[a]});if(Number.isFinite(j.result?.value))return j.result.value}catch(e){}}
+ return null}
+async function refreshBalance(){const a=active?.account.address;if(!a)return;const v=await lamports(a);if(a!==active?.account.address)return;
+ $('real').textContent=v===null?'Balance unavailable':(v/L).toFixed(4)+' SOL'}
+// Sign-in is checked by the backend when one is running. A static page has nothing to check it.
+async function signIn(w,account){let n;try{n=await api('/api/nonce?address='+account.address)}catch(e){return false}
+ const f=w.features['solana:signMessage'];if(!f)return false;
+ const [o]=await f.signMessage({account,message:new TextEncoder().encode(n.message)});
+ await api('/api/verify',{address:account.address,signature:btoa(String.fromCharCode(...o.signature))});return true}
+async function connect(w){$('wmsg').textContent='Approve the request in '+w.name+'.';
+ try{const r=await w.features['standard:connect'].connect(),account=(r.accounts.length?r.accounts:w.accounts).find(a=>a.chains.some(c=>c.startsWith('solana:')));
+  if(!account)throw Error('no account');
+  const verified=await signIn(w,account);active={w,account};$('picker').close();walletUI();$('real').textContent='Loading balance';refreshBalance();timer=setInterval(refreshBalance,20000);
+  say((verified?'Signed in. ':'Wallet connected. ')+'Bets still use demo SOL.')}
+ catch(e){$('wmsg').textContent='Could not connect to '+w.name+'. Unlock it, approve the request and try again.'}}
+function walletUI(){const a=active?.account.address;$('connect').textContent=a?a.slice(0,4)+'…'+a.slice(-4)+' · Disconnect':'Connect wallet';$('realbox').hidden=!a}
+$('connect').onclick=async()=>{if(!active){list();$('picker').showModal();return}
+ try{await active.w.features['standard:disconnect']?.disconnect()}catch(e){}clearInterval(timer);active=null;walletUI();say('Wallet disconnected.')};
+$('close').onclick=()=>$('picker').close();
+// ---- hype effects ----
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function burst(icons,n){if(still)return;const r=$('stage').getBoundingClientRect();
+ for(let i=0;i<n;i++){const e=Object.assign(document.createElement('span'),{className:'fly',textContent:icons[i%icons.length]});
+  e.style.left=r.left+r.width/2+'px';e.style.top=r.top+r.height/2+'px';document.body.append(e);
+  const a=Math.random()*Math.PI*2,d=80+Math.random()*180;
+  e.animate([{transform:'translate(0,0) scale(.4)',opacity:1},{transform:`translate(${Math.cos(a)*d*.8}px,${Math.sin(a)*d+90}px) rotate(${Math.random()*360}deg) scale(1.3)`,opacity:0}],{duration:900+Math.random()*500,easing:'cubic-bezier(.2,.7,.4,1)'}).onfinish=()=>e.remove()}}
+let lastHype='';
+function hype(){const w=phase==='crashed'?'RUGGED 💀':phase!=='live'?'':m>=10?'TO THE MOON 🌕':m>=5?'WAGMI 💎':m>=2?'LFG 🚀':'';
+ if(w===lastHype)return;lastHype=w;const h=$('hype');h.textContent=w;h.classList.remove('pop');void h.offsetWidth;if(w)h.classList.add('pop');
+ $('stage').dataset.heat=phase==='live'?(m>=10?3:m>=5?2:m>=2?1:0):0}
+setInterval(()=>{if(document.hidden)frame()},250);
+ui();newRound();loop();
+</script>
