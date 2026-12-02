@@ -1,0 +1,619 @@
+{
+ "address": "Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS",
+ "metadata": {
+  "name": "hyperpump",
+  "version": "0.1.0",
+  "spec": "0.1.0"
+ },
+ "instructions": [
+  {
+   "name": "initialize",
+   "discriminator": [
+    175,
+    175,
+    109,
+    31,
+    13,
+    152,
+    155,
+    237
+   ],
+   "accounts": [
+    {
+     "name": "config",
+     "writable": true
+    },
+    {
+     "name": "vault"
+    },
+    {
+     "name": "authority",
+     "writable": true,
+     "signer": true
+    },
+    {
+     "name": "system_program"
+    }
+   ],
+   "args": [
+    {
+     "name": "max_bet",
+     "type": "u64"
+    },
+    {
+     "name": "max_win_x100",
+     "type": "u32"
+    },
+    {
+     "name": "window_slots",
+     "type": "u64"
+    },
+    {
+     "name": "reveal_slots",
+     "type": "u64"
+    }
+   ]
+  },
+  {
+   "name": "fund_vault",
+   "discriminator": [
+    26,
+    33,
+    207,
+    242,
+    119,
+    108,
+    134,
+    73
+   ],
+   "accounts": [
+    {
+     "name": "config"
+    },
+    {
+     "name": "vault",
+     "writable": true
+    },
+    {
+     "name": "authority",
+     "writable": true,
+     "signer": true
+    },
+    {
+     "name": "system_program"
+    }
+   ],
+   "args": [
+    {
+     "name": "amount",
+     "type": "u64"
+    }
+   ]
+  },
+  {
+   "name": "withdraw_vault",
+   "docs": [
+    "Operator can only take out what is not needed for open bets."
+   ],
+   "discriminator": [
+    135,
+    7,
+    237,
+    120,
+    149,
+    94,
+    95,
+    7
+   ],
+   "accounts": [
+    {
+     "name": "config"
+    },
+    {
+     "name": "vault",
+     "writable": true
+    },
+    {
+     "name": "authority",
+     "writable": true,
+     "signer": true
+    },
+    {
+     "name": "system_program"
+    }
+   ],
+   "args": [
+    {
+     "name": "amount",
+     "type": "u64"
+    }
+   ]
+  },
+  {
+   "name": "open_round",
+   "discriminator": [
+    66,
+    235,
+    123,
+    240,
+    8,
+    35,
+    185,
+    159
+   ],
+   "accounts": [
+    {
+     "name": "config",
+     "writable": true
+    },
+    {
+     "name": "round",
+     "writable": true
+    },
+    {
+     "name": "authority",
+     "writable": true,
+     "signer": true
+    },
+    {
+     "name": "system_program"
+    }
+   ],
+   "args": [
+    {
+     "name": "round_id",
+     "type": "u64"
+    },
+    {
+     "name": "commit",
+     "type": {
+      "array": [
+       "u8",
+       32
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "place_bet",
+   "discriminator": [
+    222,
+    62,
+    67,
+    220,
+    63,
+    166,
+    126,
+    33
+   ],
+   "accounts": [
+    {
+     "name": "config",
+     "writable": true
+    },
+    {
+     "name": "round"
+    },
+    {
+     "name": "bet",
+     "writable": true
+    },
+    {
+     "name": "vault",
+     "writable": true
+    },
+    {
+     "name": "player",
+     "writable": true,
+     "signer": true
+    },
+    {
+     "name": "system_program"
+    }
+   ],
+   "args": [
+    {
+     "name": "amount",
+     "type": "u64"
+    },
+    {
+     "name": "target_x100",
+     "type": "u32"
+    }
+   ]
+  },
+  {
+   "name": "cash_out",
+   "discriminator": [
+    1,
+    110,
+    57,
+    58,
+    159,
+    157,
+    243,
+    192
+   ],
+   "accounts": [
+    {
+     "name": "round"
+    },
+    {
+     "name": "bet",
+     "writable": true
+    },
+    {
+     "name": "player",
+     "signer": true
+    }
+   ],
+   "args": []
+  },
+  {
+   "name": "reveal",
+   "docs": [
+    "Anyone with the seed may reveal. The program, not the operator, computes the crash point."
+   ],
+   "discriminator": [
+    9,
+    35,
+    59,
+    190,
+    167,
+    249,
+    76,
+    115
+   ],
+   "accounts": [
+    {
+     "name": "round",
+     "writable": true
+    },
+    {
+     "name": "caller",
+     "signer": true
+    }
+   ],
+   "args": [
+    {
+     "name": "seed",
+     "type": {
+      "array": [
+       "u8",
+       32
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "settle_bet",
+   "discriminator": [
+    115,
+    55,
+    234,
+    177,
+    227,
+    4,
+    10,
+    67
+   ],
+   "accounts": [
+    {
+     "name": "config",
+     "writable": true
+    },
+    {
+     "name": "round"
+    },
+    {
+     "name": "bet",
+     "writable": true
+    },
+    {
+     "name": "vault",
+     "writable": true
+    },
+    {
+     "name": "player",
+     "writable": true
+    },
+    {
+     "name": "system_program"
+    }
+   ],
+   "args": []
+  },
+  {
+   "name": "refund_bet",
+   "docs": [
+    "If the seed was never revealed in time, every stake comes back in full."
+   ],
+   "discriminator": [
+    209,
+    182,
+    226,
+    96,
+    55,
+    121,
+    83,
+    183
+   ],
+   "accounts": [
+    {
+     "name": "config",
+     "writable": true
+    },
+    {
+     "name": "round"
+    },
+    {
+     "name": "bet",
+     "writable": true
+    },
+    {
+     "name": "vault",
+     "writable": true
+    },
+    {
+     "name": "player",
+     "writable": true
+    },
+    {
+     "name": "system_program"
+    }
+   ],
+   "args": []
+  }
+ ],
+ "accounts": [
+  {
+   "name": "Bet",
+   "discriminator": [
+    147,
+    23,
+    35,
+    59,
+    15,
+    75,
+    155,
+    32
+   ]
+  },
+  {
+   "name": "Config",
+   "discriminator": [
+    155,
+    12,
+    170,
+    224,
+    30,
+    250,
+    204,
+    130
+   ]
+  },
+  {
+   "name": "Round",
+   "discriminator": [
+    87,
+    127,
+    165,
+    51,
+    73,
+    78,
+    116,
+    174
+   ]
+  }
+ ],
+ "types": [
+  {
+   "name": "Bet",
+   "type": {
+    "kind": "struct",
+    "fields": [
+     {
+      "name": "round_id",
+      "type": "u64"
+     },
+     {
+      "name": "player",
+      "type": "pubkey"
+     },
+     {
+      "name": "amount",
+      "type": "u64"
+     },
+     {
+      "name": "target_x100",
+      "type": "u32"
+     },
+     {
+      "name": "cashout_slot",
+      "type": "u64"
+     },
+     {
+      "name": "bump",
+      "type": "u8"
+     }
+    ]
+   }
+  },
+  {
+   "name": "Config",
+   "type": {
+    "kind": "struct",
+    "fields": [
+     {
+      "name": "authority",
+      "type": "pubkey"
+     },
+     {
+      "name": "next_round_id",
+      "type": "u64"
+     },
+     {
+      "name": "reserved",
+      "type": "u64"
+     },
+     {
+      "name": "max_bet",
+      "type": "u64"
+     },
+     {
+      "name": "max_win_x100",
+      "type": "u32"
+     },
+     {
+      "name": "window_slots",
+      "type": "u64"
+     },
+     {
+      "name": "reveal_slots",
+      "type": "u64"
+     },
+     {
+      "name": "bump",
+      "type": "u8"
+     },
+     {
+      "name": "vault_bump",
+      "type": "u8"
+     }
+    ]
+   }
+  },
+  {
+   "name": "Round",
+   "type": {
+    "kind": "struct",
+    "fields": [
+     {
+      "name": "id",
+      "type": "u64"
+     },
+     {
+      "name": "commit",
+      "type": {
+       "array": [
+        "u8",
+        32
+       ]
+      }
+     },
+     {
+      "name": "open_slot",
+      "type": "u64"
+     },
+     {
+      "name": "start_slot",
+      "type": "u64"
+     },
+     {
+      "name": "reveal_deadline",
+      "type": "u64"
+     },
+     {
+      "name": "status",
+      "type": "u8"
+     },
+     {
+      "name": "crash_x100",
+      "type": "u32"
+     },
+     {
+      "name": "bump",
+      "type": "u8"
+     }
+    ]
+   }
+  },
+  {
+   "name": "Revealed",
+   "type": {
+    "fields": [
+     {
+      "name": "round_id",
+      "type": "u64"
+     },
+     {
+      "name": "crash_x100",
+      "type": "u32"
+     }
+    ],
+    "kind": "struct"
+   }
+  }
+ ],
+ "errors": [
+  {
+   "code": 6000,
+   "name": "BadConfig"
+  },
+  {
+   "code": 6001,
+   "name": "WrongRoundId"
+  },
+  {
+   "code": 6002,
+   "name": "BetsClosed"
+  },
+  {
+   "code": 6003,
+   "name": "BadAmount"
+  },
+  {
+   "code": 6004,
+   "name": "BadTarget"
+  },
+  {
+   "code": 6005,
+   "name": "Insolvent"
+  },
+  {
+   "code": 6006,
+   "name": "Overflow"
+  },
+  {
+   "code": 6007,
+   "name": "NotFlying"
+  },
+  {
+   "code": 6008,
+   "name": "AlreadyCashed"
+  },
+  {
+   "code": 6009,
+   "name": "NotRevealable"
+  },
+  {
+   "code": 6010,
+   "name": "BadSeed"
+  },
+  {
+   "code": 6011,
+   "name": "NotRevealed"
+  },
+  {
+   "code": 6012,
+   "name": "TooEarly"
+  }
+ ],
+ "events": [
+  {
+   "discriminator": [
+    180,
+    7,
+    199,
+    88,
+    154,
+    19,
+    181,
+    154
+   ],
+   "name": "Revealed"
+  }
+ ]
+}

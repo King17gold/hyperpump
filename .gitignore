@@ -1,6 +1,8 @@
+*.key
+*keypair*.json
+.DS_Store
+.env
+backend/data/
+id.json
 node_modules
 target
-.env
-*.key
-id.json
-.DS_Store

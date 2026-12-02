@@ -43,6 +43,17 @@ pub fn multiplier_at(slots: u64) -> u32 {
     (m / 100) as u32
 }
 
+/// First slot offset at which the multiplier has reached `crash_x100`. The seed may not be revealed before it.
+pub fn slots_until(crash_x100: u32) -> u64 {
+    let mut m: u128 = 10_000;
+    let cap = (MAX_CRASH_X100 as u128) * 100;
+    for s in 0..=MAX_SLOTS {
+        if m >= cap || (m / 100) as u32 >= crash_x100 { return s; }
+        m = m * (10_000 + SLOT_RATE_BPS) / 10_000;
+    }
+    MAX_SLOTS
+}
+
 /// Lamports held back for one bet so the vault can always pay it.
 pub fn reserve_for(amount: u64, max_win_x100: u32) -> u64 {
     ((amount as u128) * (max_win_x100 as u128) / 100) as u64
@@ -122,6 +133,17 @@ mod tests {
     }
 
     #[test]
+    fn crash_slot_is_the_first_slot_at_or_above_the_crash() {
+        assert_eq!(slots_until(100), 0);
+        for c in [101u32, 150, 200, 777, 1000, 5000, 99_999, MAX_CRASH_X100] {
+            let n = slots_until(c);
+            assert!(multiplier_at(n) >= c, "{c}");
+            assert!(n == 0 || multiplier_at(n - 1) < c, "{c}");
+        }
+        for i in 0..3000u64 { let c = crash_x100(&seed(i), i); assert!(multiplier_at(slots_until(c)) >= c); }
+    }
+
+    #[test]
     fn settlement_rules() {
         let a = 1_000_000_000;
         assert_eq!(settle(a, 200, 0, 350, 5000), Outcome::Win(2_000_000_000));
@@ -132,5 +154,22 @@ mod tests {
         assert_eq!(settle(a, 0, 450, 400, 5000), Outcome::Lose); // pressed too late
         assert_eq!(settle(a, 100_000, 0, 100_000 - 1 + 2, 5000), Outcome::Win(a * 50)); // payout capped
         assert_eq!(reserve_for(a, 5000), 50_000_000_000);
+    }
+}
+
+#[cfg(test)]
+mod vectors {
+    use super::*;
+    extern crate std;
+    /// Prints vectors the JavaScript backend is checked against. Run with --nocapture.
+    #[test]
+    fn print_vectors() {
+        for i in [0u64, 1, 2, 3, 42, 1000, 99999] {
+            let mut s = [7u8; 32]; s[..8].copy_from_slice(&i.to_le_bytes());
+            let c = commit_of(&s);
+            std::println!("VEC {} {} {}", i, s.iter().map(|b| std::format!("{:02x}", b)).collect::<std::string::String>(), crash_x100(&s, i + 1));
+            let _ = c;
+        }
+        for n in [0u64, 1, 10, 50, 77, 78, 80, 150, 400, 500] { std::println!("MUL {} {}", n, multiplier_at(n)); }
     }
 }

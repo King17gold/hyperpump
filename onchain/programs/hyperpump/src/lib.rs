@@ -5,7 +5,8 @@
 //!  2. players `place_bet` (SOL goes to the vault). They may set an auto cash-out target.
 //!  3. from `start_slot` the multiplier follows hyperpump_core::multiplier_at(slot - start_slot).
 //!     A player's `cash_out` transaction records the slot it landed in.
-//!  4. anyone holding the seed calls `reveal`. The program checks it against the commit and fixes the crash point.
+//!  4. anyone holding the seed calls `reveal`, but not before the multiplier has reached the crash point.
+//!     The program checks the seed against the commit and fixes the crash point.
 //!  5. anyone calls `settle_bet`. Winners are paid from the vault. If nobody reveals before
 //!     `reveal_deadline`, anyone can `refund_bet` and every stake is returned in full.
 use anchor_lang::prelude::*;
@@ -110,7 +111,10 @@ pub mod hyperpump {
         let now = Clock::get()?.slot;
         require!(r.status == OPEN && now >= r.start_slot && now <= r.reveal_deadline, E::NotRevealable);
         require!(core::verify_commit(&seed, &r.commit), E::BadSeed);
-        r.crash_x100 = core::crash_x100(&seed, r.id);
+        let crash = core::crash_x100(&seed, r.id);
+        // Revealing ends cash-outs, so it is only allowed once the crash moment has passed.
+        require!(now >= r.start_slot + core::slots_until(crash), E::TooEarly);
+        r.crash_x100 = crash;
         r.status = REVEALED;
         emit!(Revealed { round_id: r.id, crash_x100: r.crash_x100 });
         Ok(())
