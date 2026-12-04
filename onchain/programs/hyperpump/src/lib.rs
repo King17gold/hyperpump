@@ -11,7 +11,7 @@
 //!     `reveal_deadline`, anyone can `refund_bet` and every stake is returned in full.
 use anchor_lang::prelude::*;
 use anchor_lang::system_program::{transfer, Transfer};
-use hyperpump_core as core;
+use hyperpump_core as hp;
 
 declare_id!("Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS"); // placeholder: run `anchor keys sync`
 
@@ -25,7 +25,7 @@ pub mod hyperpump {
 
     pub fn initialize(ctx: Context<Initialize>, max_bet: u64, max_win_x100: u32, window_slots: u64, reveal_slots: u64) -> Result<()> {
         require!(max_bet >= MIN_BET, E::BadConfig);
-        require!((200..=core::MAX_CRASH_X100).contains(&max_win_x100), E::BadConfig);
+        require!((200..=hp::MAX_CRASH_X100).contains(&max_win_x100), E::BadConfig);
         require!(window_slots >= 15 && reveal_slots >= 150, E::BadConfig);
         let c = &mut ctx.accounts.config;
         c.authority = ctx.accounts.authority.key();
@@ -65,7 +65,7 @@ pub mod hyperpump {
         r.commit = commit;
         r.open_slot = now;
         r.start_slot = now + c.window_slots;
-        r.reveal_deadline = r.start_slot + core::MAX_SLOTS + c.reveal_slots;
+        r.reveal_deadline = r.start_slot + hp::MAX_SLOTS + c.reveal_slots;
         r.status = OPEN;
         r.crash_x100 = 0;
         r.bump = ctx.bumps.round;
@@ -81,7 +81,7 @@ pub mod hyperpump {
         let vault_after = ctx.accounts.vault.lamports().checked_add(amount).ok_or(E::Overflow)?;
         transfer(CpiContext::new(ctx.accounts.system_program.to_account_info(), Transfer {
             from: ctx.accounts.player.to_account_info(), to: ctx.accounts.vault.to_account_info() }), amount)?;
-        c.reserved = c.reserved.checked_add(core::reserve_for(amount, c.max_win_x100)).ok_or(E::Overflow)?;
+        c.reserved = c.reserved.checked_add(hp::reserve_for(amount, c.max_win_x100)).ok_or(E::Overflow)?;
         // Vault must be able to pay every open bet at the maximum multiplier.
         let rent = Rent::get()?.minimum_balance(0);
         require!(vault_after >= rent + c.reserved, E::Insolvent);
@@ -110,10 +110,10 @@ pub mod hyperpump {
         let r = &mut ctx.accounts.round;
         let now = Clock::get()?.slot;
         require!(r.status == OPEN && now >= r.start_slot && now <= r.reveal_deadline, E::NotRevealable);
-        require!(core::verify_commit(&seed, &r.commit), E::BadSeed);
-        let crash = core::crash_x100(&seed, r.id);
+        require!(hp::verify_commit(&seed, &r.commit), E::BadSeed);
+        let crash = hp::crash_x100(&seed, r.id);
         // Revealing ends cash-outs, so it is only allowed once the crash moment has passed.
-        require!(now >= r.start_slot + core::slots_until(crash), E::TooEarly);
+        require!(now >= r.start_slot + hp::slots_until(crash), E::TooEarly);
         r.crash_x100 = crash;
         r.status = REVEALED;
         emit!(Revealed { round_id: r.id, crash_x100: r.crash_x100 });
@@ -123,10 +123,10 @@ pub mod hyperpump {
     pub fn settle_bet(ctx: Context<Settle>) -> Result<()> {
         let (r, b, c) = (&ctx.accounts.round, &ctx.accounts.bet, &mut ctx.accounts.config);
         require!(r.status == REVEALED, E::NotRevealed);
-        let cash_mult = if b.cashout_slot == 0 { 0 } else { core::multiplier_at(b.cashout_slot.saturating_sub(r.start_slot)) };
-        let outcome = core::settle(b.amount, b.target_x100, cash_mult, r.crash_x100, c.max_win_x100);
-        c.reserved = c.reserved.saturating_sub(core::reserve_for(b.amount, c.max_win_x100));
-        if let core::Outcome::Win(pay) = outcome {
+        let cash_mult = if b.cashout_slot == 0 { 0 } else { hp::multiplier_at(b.cashout_slot.saturating_sub(r.start_slot)) };
+        let outcome = hp::settle(b.amount, b.target_x100, cash_mult, r.crash_x100, c.max_win_x100);
+        c.reserved = c.reserved.saturating_sub(hp::reserve_for(b.amount, c.max_win_x100));
+        if let hp::Outcome::Win(pay) = outcome {
             let seeds: &[&[u8]] = &[b"vault", &[c.vault_bump]];
             transfer(CpiContext::new_with_signer(ctx.accounts.system_program.to_account_info(), Transfer {
                 from: ctx.accounts.vault.to_account_info(), to: ctx.accounts.player.to_account_info() }, &[seeds]), pay)?;
@@ -138,7 +138,7 @@ pub mod hyperpump {
     pub fn refund_bet(ctx: Context<Settle>) -> Result<()> {
         let (r, b, c) = (&ctx.accounts.round, &ctx.accounts.bet, &mut ctx.accounts.config);
         require!(r.status == OPEN && Clock::get()?.slot > r.reveal_deadline, E::TooEarly);
-        c.reserved = c.reserved.saturating_sub(core::reserve_for(b.amount, c.max_win_x100));
+        c.reserved = c.reserved.saturating_sub(hp::reserve_for(b.amount, c.max_win_x100));
         let seeds: &[&[u8]] = &[b"vault", &[c.vault_bump]];
         transfer(CpiContext::new_with_signer(ctx.accounts.system_program.to_account_info(), Transfer {
             from: ctx.accounts.vault.to_account_info(), to: ctx.accounts.player.to_account_info() }, &[seeds]), b.amount)
