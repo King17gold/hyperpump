@@ -34,6 +34,25 @@ export class Chain {
     const filter = { memcmp: { offset: 8, bytes: utils.bytes.bs58.encode(u64le(id)) } }; // Bet.round_id follows the 8-byte discriminator
     return (await this.program.account.bet.all([filter])).map(b => ({ address: b.publicKey, player: b.account.player, roundId: id }));
   }
+  betPda(rid, player) { return PublicKey.findProgramAddressSync([Buffer.from('bet'), this.roundPda(rid).toBuffer(), player.toBuffer()], this.program.programId)[0]; }
+  initialize({ maxBet, maxWinX100, windowSlots, revealSlots }) {
+    return this.program.methods.initialize(new BN(maxBet), maxWinX100, new BN(windowSlots), new BN(revealSlots))
+      .accounts({ config: this.configPda, vault: this.vaultPda, authority: this.keypair.publicKey, systemProgram: SystemProgram.programId }).rpc();
+  }
+  fundVault(lamports) {
+    return this.program.methods.fundVault(new BN(lamports))
+      .accounts({ config: this.configPda, vault: this.vaultPda, authority: this.keypair.publicKey, systemProgram: SystemProgram.programId }).rpc();
+  }
+  async config() { return this.program.account.config.fetchNullable(this.configPda); }
+  placeBet(rid, lamports, targetX100 = 0) {
+    const player = this.keypair.publicKey;
+    return this.program.methods.placeBet(new BN(lamports), targetX100)
+      .accounts({ config: this.configPda, round: this.roundPda(rid), bet: this.betPda(rid, player), vault: this.vaultPda, player, systemProgram: SystemProgram.programId }).rpc();
+  }
+  cashOut(rid) {
+    const player = this.keypair.publicKey;
+    return this.program.methods.cashOut().accounts({ round: this.roundPda(rid), bet: this.betPda(rid, player), player }).rpc();
+  }
   #settleAccounts(b) {
     return { config: this.configPda, round: this.roundPda(b.roundId), bet: b.address, vault: this.vaultPda, player: b.player, systemProgram: SystemProgram.programId };
   }

@@ -27,3 +27,7 @@ Known limits
 - The operator still knows each seed in advance. Before real money, add an on-chain random source (Switchboard or ORAO VRF) or a slot-hash mix, and block operator wallets from betting.
 - Round accounts are not closed after settlement, so the operator pays a little rent per round. Add a close instruction later.
 - One operator process only. Do not run two against the same data directory.
+
+Devnet scripts (run from `backend/`, wallet defaults to `~/.config/solana/id.json`)
+- `node scripts/devnet-setup.js 5` creates the game config (max bet 0.1 SOL, payout cap 20x) and puts 5 SOL in the vault.
+- `node scripts/devnet-test-rounds.js 3 0.02` plays 3 full rounds on the real chain: open, bet, cash out at 1.5x, reveal, settle.
