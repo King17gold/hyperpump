@@ -13,7 +13,7 @@ use anchor_lang::prelude::*;
 use anchor_lang::system_program::{transfer, Transfer};
 use hyperpump_core as hp;
 
-declare_id!("Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS"); // placeholder: run `anchor keys sync`
+declare_id!("9vwzk8A358hgeLKZDgTzWni3M7M5QYtmSAMeTPkHngKy"); // placeholder: run `anchor keys sync`
 
 pub const MIN_BET: u64 = 10_000_000; // 0.01 SOL
 const OPEN: u8 = 0;

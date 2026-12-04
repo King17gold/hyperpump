@@ -1,8 +1,15 @@
 [toolchain]
+
 [features]
 resolution = true
+skip-lint = false
+
 [programs.devnet]
-hyperpump = "Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS"
+hyperpump = "9vwzk8A358hgeLKZDgTzWni3M7M5QYtmSAMeTPkHngKy"
+
+[registry]
+url = "https://api.apr.dev"
+
 [provider]
 cluster = "devnet"
 wallet = "~/.config/solana/id.json"
