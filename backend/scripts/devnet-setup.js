@@ -1,5 +1,5 @@
-// One-time devnet setup: create the game config and put SOL in the vault.
-// Usage: node scripts/devnet-setup.js [vaultSol]   (default 5)
+// One-time devnet setup: create the game config (public limits and house edge) and optionally add SOL to the vault.
+// Usage: node scripts/devnet-setup.js [extraVaultSol]   (default 0; the vault may already hold SOL from an earlier setup)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,23 +13,26 @@ const chain = new Chain({
   keypair: loadKeypair(keyFile),
   idl: JSON.parse(fs.readFileSync(path.join(here, '../idl/hyperpump.json'), 'utf8')),
 });
-const vaultSol = Number(process.argv[2] ?? 5);
+const extra = Number(process.argv[2] ?? 0);
 
 const cfg = await chain.config();
 if (cfg) {
-  console.log('Game already initialised. Max bet:', Number(cfg.maxBet) / LAMPORTS, 'SOL, next round', Number(cfg.nextRoundId));
+  console.log('Game already initialised. Min bet', Number(cfg.minBet) / LAMPORTS, 'Max bet', Number(cfg.maxBet) / LAMPORTS, 'SOL, edge', cfg.edgeBps / 100 + '%, payout cap', cfg.maxWinX100 / 100 + 'x, next round', Number(cfg.nextRoundId));
 } else {
   const sig = await chain.initialize({
-    maxBet: 0.1 * LAMPORTS,   // bet limit: 0.1 SOL
-    maxWinX100: 2000,         // payouts capped at 20x (keeps the vault small while testing)
+    minBet: 0.05 * LAMPORTS,  // about $5
+    maxBet: 1 * LAMPORTS,     // 1 SOL
+    maxWinX100: 1000,         // payouts capped at 10x. The vault must hold (cap x all stakes in a round), or the bet is refused
+    edgeBps: 1000,            // published house edge: 10% (the program refuses anything above 10%)
     windowSlots: 30,          // ~12 s to place bets
-    revealSlots: 300,         // ~2 min grace for the operator to reveal, otherwise everyone is refunded
+    revealSlots: 60,          // grace for anyone to reveal before everyone is refunded (the program keeps this within the 512-slot hash window)
   });
   console.log('Initialised. tx', sig);
 }
-if (vaultSol > 0) {
-  console.log('Funding vault with', vaultSol, 'SOL ...');
-  console.log('tx', await chain.fundVault(Math.round(vaultSol * LAMPORTS)));
+if (extra > 0) {
+  console.log('Adding', extra, 'SOL to the vault ...');
+  console.log('tx', await chain.fundVault(Math.round(extra * LAMPORTS)));
 }
 const bal = await chain.connection.getBalance(chain.vaultPda);
 console.log('Vault', chain.vaultPda.toBase58(), 'holds', bal / LAMPORTS, 'SOL');
+console.log('A bet is accepted only while vault >= payout cap x total stakes in the round. With the cap at 10x this vault covers about', (bal / LAMPORTS / 10).toFixed(2), 'SOL of stakes per round.');

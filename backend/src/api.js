@@ -1,10 +1,9 @@
-// Public HTTP API. Never returns a seed before its round is revealed.
+// Public HTTP API.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { Operator } from './operator.js';
-import { verifyCommit, crashX100 } from './core.js';
 const A = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 function pubkey(s) {
   if (typeof s !== 'string' || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s)) return null;
@@ -30,8 +29,8 @@ export function makeServer({ store, chain, rpcUrl, publicDir }) {
       if (m) {
         const r = store.db.rounds[m[1]];
         if (!r || !(r.phase === 'revealed' || r.phase === 'settled')) return send(res, 404, { error: 'not revealed yet' });
-        const seed = Buffer.from(r.seed, 'hex');
-        return send(res, 200, { id: r.id, commitMatches: verifyCommit(seed, Buffer.from(r.commit, 'hex')), crashX100: crashX100(seed, r.id) });
+        // The crash slot is derived on-chain from the blockhashes of the slots after the round started; see the reveal transaction.
+        return send(res, 200, { id: r.id, startSlot: r.startSlot, crashOffset: r.crashOffset, crashX100: r.crashX100, edgeBps: r.edgeBps });
       }
       if (u.pathname === '/api/balance') {
         if (!pubkey(address)) return send(res, 400, { error: 'bad address' });

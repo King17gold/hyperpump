@@ -37,12 +37,12 @@
    ],
    "args": [
     {
-     "name": "max_bet",
-     "type": "u64"
-    },
-    {
-     "name": "max_win_x100",
-     "type": "u32"
+     "name": "s",
+     "type": {
+      "defined": {
+       "name": "Settings"
+      }
+     }
     },
     {
      "name": "window_slots",
@@ -51,6 +51,42 @@
     {
      "name": "reveal_slots",
      "type": "u64"
+    }
+   ]
+  },
+  {
+   "name": "update_settings",
+   "docs": [
+    "Limits and edge apply to rounds opened afterwards; rounds already open keep the values they started with."
+   ],
+   "discriminator": [
+    81,
+    166,
+    51,
+    213,
+    158,
+    84,
+    157,
+    108
+   ],
+   "accounts": [
+    {
+     "name": "config",
+     "writable": true
+    },
+    {
+     "name": "authority",
+     "signer": true
+    }
+   ],
+   "args": [
+    {
+     "name": "s",
+     "type": {
+      "defined": {
+       "name": "Settings"
+      }
+     }
     }
    ]
   },
@@ -163,15 +199,6 @@
     {
      "name": "round_id",
      "type": "u64"
-    },
-    {
-     "name": "commit",
-     "type": {
-      "array": [
-       "u8",
-       32
-      ]
-     }
     }
    ]
   },
@@ -253,7 +280,7 @@
   {
    "name": "reveal",
    "docs": [
-    "Anyone with the seed may reveal. The program, not the operator, computes the crash point."
+    "Anyone may call this. The program reads the chain's own slot hashes; nobody supplies the randomness."
    ],
    "discriminator": [
     9,
@@ -271,21 +298,14 @@
      "writable": true
     },
     {
+     "name": "slot_hashes"
+    },
+    {
      "name": "caller",
      "signer": true
     }
    ],
-   "args": [
-    {
-     "name": "seed",
-     "type": {
-      "array": [
-       "u8",
-       32
-      ]
-     }
-    }
-   ]
+   "args": []
   },
   {
    "name": "settle_bet",
@@ -328,7 +348,7 @@
   {
    "name": "refund_bet",
    "docs": [
-    "If the seed was never revealed in time, every stake comes back in full."
+    "If nobody revealed in time, every stake comes back in full."
    ],
    "discriminator": [
     209,
@@ -459,11 +479,19 @@
       "type": "u64"
      },
      {
+      "name": "min_bet",
+      "type": "u64"
+     },
+     {
       "name": "max_bet",
       "type": "u64"
      },
      {
       "name": "max_win_x100",
+      "type": "u32"
+     },
+     {
+      "name": "edge_bps",
       "type": "u32"
      },
      {
@@ -495,15 +523,6 @@
       "type": "u64"
      },
      {
-      "name": "commit",
-      "type": {
-       "array": [
-        "u8",
-        32
-       ]
-      }
-     },
-     {
       "name": "open_slot",
       "type": "u64"
      },
@@ -520,12 +539,55 @@
       "type": "u8"
      },
      {
-      "name": "crash_x100",
+      "name": "crash_offset",
+      "type": "u64"
+     },
+     {
+      "name": "edge_bps",
       "type": "u32"
+     },
+     {
+      "name": "max_win_x100",
+      "type": "u32"
+     },
+     {
+      "name": "min_bet",
+      "type": "u64"
+     },
+     {
+      "name": "max_bet",
+      "type": "u64"
      },
      {
       "name": "bump",
       "type": "u8"
+     }
+    ]
+   }
+  },
+  {
+   "name": "Settings",
+   "docs": [
+    "Public settings. `edge_bps` is the house edge in basis points (1000 = 10%), hard-capped by the program."
+   ],
+   "type": {
+    "kind": "struct",
+    "fields": [
+     {
+      "name": "min_bet",
+      "type": "u64"
+     },
+     {
+      "name": "max_bet",
+      "type": "u64"
+     },
+     {
+      "name": "max_win_x100",
+      "type": "u32"
+     },
+     {
+      "name": "edge_bps",
+      "type": "u32"
      }
     ]
    }
@@ -539,12 +601,68 @@
       "type": "u64"
      },
      {
+      "name": "crash_offset",
+      "type": "u64"
+     },
+     {
       "name": "crash_x100",
       "type": "u32"
      }
     ],
     "kind": "struct"
    }
+  },
+  {
+   "name": "SettingsChanged",
+   "type": {
+    "fields": [
+     {
+      "name": "min_bet",
+      "type": "u64"
+     },
+     {
+      "name": "max_bet",
+      "type": "u64"
+     },
+     {
+      "name": "max_win_x100",
+      "type": "u32"
+     },
+     {
+      "name": "edge_bps",
+      "type": "u32"
+     }
+    ],
+    "kind": "struct"
+   }
+  }
+ ],
+ "events": [
+  {
+   "name": "Revealed",
+   "discriminator": [
+    180,
+    7,
+    199,
+    88,
+    154,
+    19,
+    181,
+    154
+   ]
+  },
+  {
+   "name": "SettingsChanged",
+   "discriminator": [
+    249,
+    207,
+    163,
+    2,
+    117,
+    111,
+    29,
+    214
+   ]
   }
  ],
  "errors": [
@@ -590,30 +708,19 @@
   },
   {
    "code": 6010,
-   "name": "BadSeed"
-  },
-  {
-   "code": 6011,
    "name": "NotRevealed"
   },
   {
-   "code": 6012,
+   "code": 6011,
    "name": "TooEarly"
-  }
- ],
- "events": [
+  },
   {
-   "discriminator": [
-    180,
-    7,
-    199,
-    88,
-    154,
-    19,
-    181,
-    154
-   ],
-   "name": "Revealed"
+   "code": 6012,
+   "name": "NoEntropy"
+  },
+  {
+   "code": 6013,
+   "name": "OperatorCannotBet"
   }
  ]
 }

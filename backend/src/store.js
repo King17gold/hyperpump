@@ -1,5 +1,4 @@
-// Keeps the operator's secret seeds on disk so a restart can still reveal them. The file is private (0600).
-// The seed is written BEFORE the commit is sent on-chain, so a crash can never lose a seed for a live round.
+// Keeps the operator's round state on disk so a restart picks up where it stopped. Nothing secret is stored here.
 import fs from 'node:fs';
 import path from 'node:path';
 export class Store {

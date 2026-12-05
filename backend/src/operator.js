@@ -1,24 +1,27 @@
 // Round loop. Talks to the chain only through the `chain` object, so tests can swap in a fake.
-import { newSeed, commitOf, crashX100, slotsUntil } from './core.js';
-export const REVEAL_MARGIN_SLOTS = 3; // reveal a few slots after the crash so no cash-out is cut off
+// There is no secret anywhere in this file: the crash point comes from the chain's own slot hashes, and anyone
+// (not only this operator) can reveal a round once its crash slot has passed.
+import { multiplierAt } from './core.js';
 export class Operator {
   constructor({ chain, store, log = () => {} }) { this.chain = chain; this.store = store; this.log = log; this.failures = 0; }
   async tick() {
-    let r = this.store.current;
+    const r = this.store.current;
     if (!r || r.phase === 'settled') return this.#newRound();
     const slot = await this.chain.slot();
     if (r.phase === 'pending-open') {
       const onChain = await this.chain.round(r.id);
       if (onChain) return this.#opened(r, onChain);
-      await this.chain.openRound(r.id, Buffer.from(r.commit, 'hex'));
+      await this.chain.openRound(r.id);
       return this.#opened(r, await this.chain.round(r.id));
     }
     if (r.phase === 'open') {
       if (slot > r.revealDeadline) { r.phase = 'expired'; this.store.update(r); this.log('round expired, refunding', r.id); return; }
-      if (slot >= r.startSlot + slotsUntil(r.crashX100) + REVEAL_MARGIN_SLOTS) {
-        await this.chain.reveal(r.id, Buffer.from(r.seed, 'hex'));
-        r.phase = 'revealed'; this.store.update(r); this.log('revealed', r.id, r.crashX100);
-      }
+      if (slot <= r.startSlot) return;
+      const off = await this.chain.crashOffset(r);
+      if (off === null) return; // the crash slot has not happened yet
+      try { await this.chain.reveal(r.id); }
+      catch (e) { this.log('reveal failed, will retry', String(e.message || e)); return; }
+      r.phase = 'revealed'; r.crashOffset = off; r.crashX100 = multiplierAt(off); this.store.update(r); this.log('revealed', r.id, r.crashX100);
       return;
     }
     if (r.phase === 'revealed' || r.phase === 'expired') {
@@ -32,21 +35,20 @@ export class Operator {
   }
   async #newRound() {
     const id = await this.chain.nextRoundId();
-    const seed = newSeed(), commit = commitOf(seed);
-    const r = { id, phase: 'pending-open', seed: seed.toString('hex'), commit: commit.toString('hex'), crashX100: crashX100(seed, id) };
-    this.store.put(r); // seed is safe on disk before anything is published
-    await this.chain.openRound(id, commit);
+    const r = { id, phase: 'pending-open' };
+    this.store.put(r);
+    await this.chain.openRound(id);
     return this.#opened(r, await this.chain.round(id));
   }
   #opened(r, onChain) {
-    r.phase = 'open'; r.startSlot = onChain.startSlot; r.revealDeadline = onChain.revealDeadline; r.openSlot = onChain.openSlot;
+    Object.assign(r, { phase: 'open', startSlot: onChain.startSlot, revealDeadline: onChain.revealDeadline, openSlot: onChain.openSlot, edgeBps: onChain.edgeBps, maxWinX100: onChain.maxWinX100 });
     this.store.update(r); this.log('opened', r.id);
   }
-  /** What the public may see. The seed and crash point stay hidden until the round is revealed. */
+  /** What the website shows. The result appears once the round is revealed. */
   static publicView(r) {
     const done = r.phase === 'revealed' || r.phase === 'settled';
-    return { id: r.id, commit: r.commit, phase: r.phase, startSlot: r.startSlot, revealDeadline: r.revealDeadline,
-      ...(done ? { seed: r.seed, crashX100: r.crashX100 } : {}) };
+    return { id: r.id, phase: r.phase, startSlot: r.startSlot, revealDeadline: r.revealDeadline, edgeBps: r.edgeBps, maxWinX100: r.maxWinX100,
+      ...(done ? { crashOffset: r.crashOffset, crashX100: r.crashX100 } : {}) };
   }
   async run(intervalMs = 400, signal) {
     while (!signal?.aborted) {
