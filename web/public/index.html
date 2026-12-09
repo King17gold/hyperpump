@@ -70,12 +70,17 @@ dialog[open]{animation:pop .35s cubic-bezier(.2,1.5,.4,1)}dialog::backdrop{backg
 .stage.crashed{animation:shake .5s;border-color:var(--red)}@keyframes shake{20%,60%{translate:-9px 3px}40%,80%{translate:8px -3px}}
 #go{transition:transform .1s}#go:active{transform:scale(.95)}#go.cash{animation:beat .7s ease-in-out infinite}@keyframes beat{50%{box-shadow:0 0 24px var(--gold)}}
 .fly{position:fixed;font-size:24px;pointer-events:none;z-index:20}
+.token{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.token[hidden]{display:none}.token .sym{font:800 13px var(--disp);color:var(--gold)}.token code{flex:1 1 220px;min-width:0;font-size:12px}
+.token button,.token a{font:600 12px var(--body);border-radius:8px;padding:8px 12px;text-decoration:none;white-space:nowrap}
+.token a{background:var(--mint);color:var(--bg);border:1px solid var(--mint)}.token .note{flex-basis:100%;color:var(--mute);font-size:11px;margin:0}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <div class="wrap">
 <header><h1>Hyper<span>pump</span><span class="tag">DEMO SOL</span></h1>
 <div> <span id="realbox" class="real" hidden>Wallet <b id="real"></b></span> <button id="connect">Connect wallet</button></div></header>
 <div class="ticker" aria-hidden="true"><div><span>SEND IT 🚀 CASH OUT BEFORE THE RUG 💀 DEMO SOL ONLY 💎 </span><span>SEND IT 🚀 CASH OUT BEFORE THE RUG 💀 DEMO SOL ONLY 💎 </span><span>SEND IT 🚀 CASH OUT BEFORE THE RUG 💀 DEMO SOL ONLY 💎 </span><span>SEND IT 🚀 CASH OUT BEFORE THE RUG 💀 DEMO SOL ONLY 💎 </span></div></div>
+<div class="token" id="token" hidden><span class="sym" id="tsym"></span><code id="tca"></code><button id="tcopy">Copy</button><a id="tbuy" href="#" target="_blank" rel="noopener noreferrer">Buy on pump.fun</a><p class="note">Always check the address matches the one on our official X account. The game itself uses demo SOL and has no cash value.</p></div>
 <div class="tape" id="tape" aria-label="Recent rounds"><small>Finished rounds appear here</small></div>
 <main>
 <div class="stage" id="stage"><canvas id="cv" aria-hidden="true"></canvas>
@@ -229,4 +234,12 @@ function hype(){const w=phase==='crashed'?'RUGGED 💀':phase!=='live'?'':m>=10?
  $('stage').dataset.heat=phase==='live'?(m>=10?3:m>=5?2:m>=2?1:0):0}
 setInterval(()=>{if(document.hidden)frame()},250);
 ui();newRound();loop();
+
+/* Token bar. Launch day: put the contract address between the quotes below, commit, and it appears. */
+const TOKEN={symbol:'$HYPER',ca:''};
+(function(){const ca=TOKEN.ca.trim();if(!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(ca))return;
+ const $=id=>document.getElementById(id);$('tsym').textContent=TOKEN.symbol;$('tca').textContent=ca;
+ $('tbuy').href='https://pump.fun/coin/'+ca;$('token').hidden=false;
+ $('tcopy').onclick=async()=>{const b=$('tcopy');try{await navigator.clipboard.writeText(ca);b.textContent='Copied'}catch(e){const r=document.createRange();r.selectNodeContents($('tca'));const sel=getSelection();sel.removeAllRanges();sel.addRange(r);b.textContent='Selected, press copy'}
+  setTimeout(()=>b.textContent='Copy',1800)}})();
 </script>
